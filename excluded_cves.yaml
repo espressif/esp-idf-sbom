@@ -167,6 +167,7 @@ CVE-2026-64313: Related to the Linux kernel crypto/ecc.c carry overflow, introdu
 CVE-2026-51244: Related to schreibfaul1 ESP32-audioI2S, a third party Arduino library. Buffer overflow in UnpackFrameHeader() of its bundled Helix MP3 decoder. Not a vulnerability in ESP-IDF
 CVE-2026-66038: Related to FFmpeg's LCL/ZLIB video decoder (libavcodec/lcldec.c) exposing uninitialized heap memory. Not a vulnerability in the zlib C library
 CVE-2026-51272: Related to schreibfaul1 ESP32-audioI2S, a third party Arduino library. Heap buffer overflow in latinToUTF8() of its Audio.cpp. Not a vulnerability in ESP-IDF
+CVE-2026-119756: Related to Tasmota (through 16.0.0), third party firmware, a heap out-of-bounds write in SendReceiveDeviceGroupMessage() reached through crafted Device Groups messages over UDP port 4447. Not a vulnerability in ESP-IDF
 CVE-2026-11841: Related to SICK AG AppEngine Fileaccess HTTP feature exposing a critical filesystem directory (advisory SCA-2026-0010). Not a vulnerability in Lua itself
 CVE-2026-62845: Related to Kamaji (Kubernetes Hosted Control Plane Manager), builds SQL identifiers with Go's fmt.Sprintf, not the C++ fmtlib/fmt library
 
@@ -298,6 +299,10 @@ CVE-2026-89598: Related to the Linux kernel ssd1307fb fbdev driver, which runs s
 CVE-2026-54571: Related to ESP32Async ESPAsyncWebServer (< 3.11.1), whose multipart/form-data parser keeps _boundaryPosition in an 8-bit field, so a 256-byte boundary wraps it to zero and the parse loop never ends until the watchdog resets the device. A third party Arduino library, not a vulnerability in ESP-IDF or in the FreeRTOS kernel
 CVE-2026-15924: Related to Zephyr's TLS socket layer (subsys/net/lib/sockets/sockets_tls.c), whose process-global client_cache is serialized only by the per-socket ctx->lock, so two sockets can free and read the same session buffer. Not a vulnerability in mbedTLS itself
 CVE-2026-84975: Related to PJSIP (<= 2.17), whose OpenSSL and GnuTLS backends copy DNS SubjectAltName values with string functions that truncate at an embedded NUL. The advisory states the mbedTLS backend is not affected because it keeps the explicit string length. Not a vulnerability in mbedTLS itself
+CVE-2026-82509: Related to the V programming language standard library net.http (through 0.5.2), a TLS certificate validation bypass from the default validate=false in SSLConnectConfig and FetchConfig, so http.get, http.post and http.fetch complete handshakes without verifying certificates. Not a vulnerability in mbedTLS itself
+CVE-2026-87044: Related to Zephyr's Mbed TLS crypto shim driver (drivers/crypto/crypto_mbedtls_shim.c), whose mbedtls_cbc() and mbedtls_aead() error paths return without psa_cipher_abort()/psa_aead_abort() and leak the static mbedTLS heap, reachable through Zephyr's 802.15.4 link-layer security and OSDP secure channel. Not a vulnerability in mbedTLS itself
+CVE-2026-129306: Related to libspdm (DMTF SPDM reference implementation, < 3.8.3 and < 4.0.0-rc2), whose libspdm_x509_verify_cert_chain() validates certificate signatures one link at a time instead of the full X.509 path, so pathLenConstraint and nameConstraints can be bypassed. The mbedTLS backend is only libspdm's crypto shim (os_stub/cryptlib_mbedtls). Not a vulnerability in mbedTLS itself
+CVE-2026-128091: Related to MCUboot's TinyCrypt crypto backend (MCUBOOT_USE_TINYCRYPT), an empty bootutil_aes_ctr_drop() stub in boot/bootutil that leaves the AES image-encryption key schedule in bootloader RAM after an encrypted upgrade. MCUboot bootloader code in its Zephyr port, not a vulnerability in the TinyCrypt library or in mbedTLS itself
 CVE-2026-16557: Related to the Nimble Page Builder WordPress plugin (<= 3.3.8), a missing authorization check in an authenticated AJAX action that returns page-builder content of non-public posts. Not a vulnerability in Apache Mynewt NimBLE
 CVE-2026-53713: Related to Envoy Gateway (< 1.7.4 and < 1.8.1), whose internal/gatewayapi/luavalidator/security.lua does not collapse redundant path separators before the critical-path check, so submitted Lua can read arbitrary files. Not a vulnerability in Lua itself
 CVE-2026-73170: Related to Advantech EKI-1242EIMS firmware V1.06.01, code injection through the Modbus CSV import workflow that lets an authenticated attacker run Lua code on the device. Not a vulnerability in Lua itself
@@ -447,4 +452,69 @@ CVE-2026-81507:
     (5731c63ece12), so the next 5.4 release, 5.4.5, has it too. The
     v6.1-beta1 pre-release also reports 6.1.0, but does not have the fix.
     https://github.com/espressif/esp-idf/security/advisories/GHSA-v335-fxwc-rc44
+  justification: vulnerable_code_not_present
+
+CVE-2026-113780:
+  cpes:
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionEndExcluding: '5.5'
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '5.5.6'
+      versionEndExcluding: '6.0'
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '6.0.4'
+      versionEndExcluding: '6.1'
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '6.1.1'
+  reason: >-
+    Machine-mode out-of-bounds write in the esp_tee RISC-V trap entry
+    (esp_tee_vectors_plic.S and esp_tee_vectors_clic.S), which saved a
+    caller-controlled register frame through the REE-supplied stack pointer
+    before validating it or switching to the TEE stack. Affects ESP32-C5, C6,
+    C61 and H2 only. Fixed by validating the stack pointer at the privilege
+    switch boundary: 5.5.6 (dabd37fae8d), 6.0.4 (b85a7b0e144, upcoming), 6.1.1
+    (773761abb89) and master (acb7d996b07). The esp_tee component was introduced
+    in the 5.5 line and is absent from every release before 5.5, so NVD's
+    open-ended "< 5.5.6" range wrongly flags the 5.0 through 5.4 lines, where the
+    vulnerable code is not present. The 5.5.0 through 5.5.5 releases are genuinely
+    affected and stay reported, as do the GA 6.0.0 through 6.0.3 and 6.1.0
+    releases. The fixed-onward ranges (5.5.6 to 6.0, 6.0.4 to 6.1 and 6.1.1
+    upward) exclude the patched releases so the branches that carry the fix are
+    not flagged. On master the fix landed on 2026-07-23, so only master builds
+    from before that date report 6.2.0 and fall under the 6.1.1 upward range,
+    and no tagged release is affected because release/v6.2 has the fix.
+  justification: vulnerable_code_not_present
+
+CVE-2026-113781:
+  cpes:
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '5.2.8'
+      versionEndExcluding: '5.3'
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '5.3.6'
+      versionEndExcluding: '5.4'
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '5.4.5'
+      versionEndExcluding: '5.5'
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '5.5.6'
+      versionEndExcluding: '6.0'
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '6.0.3'
+      versionEndExcluding: '6.1'
+    - cpe: cpe:2.3:a:espressif:esp-idf:*:*:*:*:*:*:*:*
+      versionStartIncluding: '6.1'
+  reason: >-
+    Stack-based buffer overflow in the Bluedroid BLE Mesh GATT server read
+    handler bt_mesh_bta_gatts_cb, which stored a signed attribute-read callback
+    length in an unsigned 16-bit variable, so a negative ATT error code became a
+    very large copy length into a small stack buffer
+    (components/bt/esp_ble_mesh/core/bluedroid_host/adapter.c). Affects
+    CONFIG_BT_BLUEDROID_ENABLED=y builds with BLE Mesh GATT enabled. The NimBLE
+    host path is not affected. Fixed by commit 00adfb3cbcf (uint16_t len changed
+    to ssize_t len) in 5.2.8, 5.3.6, 5.5.6, 6.0.3, 6.1 and master. release/v5.4
+    carries the backport (2fed52c7294) but has no release yet, so the next 5.4
+    release, 5.4.5, has it too. The v6.1-beta1 pre-release reports 6.1.0 but does
+    not have the fix. The ranges start at each fixed patch version, so the
+    genuinely affected earlier patches on every line stay reported.
   justification: vulnerable_code_not_present
